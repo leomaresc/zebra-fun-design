@@ -1,7 +1,6 @@
 import type { BarcodeElement, Doc, LabelElement, TextElement } from "../types";
 import { fontDef } from "./fonts";
 import { getProcessed } from "../render/image";
-import { rasterizeElement, textBoldOffset, textUnderlineRects } from "../render/render";
 import { barcodeHumanText } from "./barcode";
 
 function cleanComment(value: string): string {
@@ -98,32 +97,7 @@ function elementZPL(el: LabelElement): string[] {
   switch (el.type) {
     case "text": {
       lines.push(`^FX Texto · ${cleanComment(el.text) || "vacío"}`);
-      const rotated = el.rotation === "R" || el.rotation === "B";
-      // ZPL no tiene cursiva (y ^GB no rota): esos casos van como gráfico 1 bit.
-      if (el.italic || (el.underline && rotated)) {
-        const raster = rasterizeElement(el);
-        if (raster) {
-          const total = raster.bytesPerRow * raster.height;
-          lines.push(`^FO${raster.x},${raster.y}`);
-          lines.push(`^GFA,${total},${total},${raster.bytesPerRow},`);
-          lines.push(...hexRows(raster.bits, raster.bytesPerRow, raster.height));
-          lines.push("^FS");
-          break;
-        }
-      }
       lines.push(...textFieldZPL(el, el.x, el.y));
-      // Negrita por doble pasada (el segundo campo separado 1…n dots).
-      if (el.bold) {
-        lines.push(...textFieldZPL(el, el.x + textBoldOffset(Math.max(1, el.h)), el.y));
-      }
-      if (el.underline && !rotated) {
-        const color = el.reverse ? "W" : "B";
-        for (const r of textUnderlineRects(el)) {
-          lines.push(`^FO${r.x},${r.y}`);
-          lines.push(`^GB${r.w},${r.h},${r.h},${color},0`);
-          lines.push("^FS");
-        }
-      }
       break;
     }
     case "box": {

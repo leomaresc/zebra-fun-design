@@ -1878,60 +1878,6 @@ button {
   overflow-x: auto;
 }
 
-/* ---------- iconos ---------- */
-.icon-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 8px;
-}
-.icon-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 6px 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  border-radius: 10px;
-  font-size: 11px;
-  color: var(--ink-soft);
-  cursor: pointer;
-  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
-}
-.icon-card:hover {
-  border-color: var(--accent);
-  box-shadow: 0 8px 22px rgba(24, 26, 40, 0.1);
-  transform: translateY(-1px);
-  color: var(--ink);
-}
-.icon-card canvas {
-  display: block;
-}
-
-/* ---------- impresión ---------- */
-#print-area {
-  display: none;
-}
-
-@media print {
-  html,
-  body {
-    height: auto !important;
-    overflow: visible !important;
-    margin: 0;
-    background: #fff;
-  }
-  #root > *:not(#print-area) {
-    display: none !important;
-  }
-  #print-area {
-    display: block !important;
-  }
-  #print-area canvas {
-    display: block;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

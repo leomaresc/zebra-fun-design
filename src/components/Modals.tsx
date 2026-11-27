@@ -7,8 +7,6 @@ import { boundsOf, drawLabel } from "../render/render";
 import { generateZPL } from "../zpl/generate";
 import { parseZPL, parsedDocPatch } from "../zpl/parse";
 import { barcodeRender, validateBarcode } from "../zpl/barcode";
-import { ICONS, renderIcon, type IconDef } from "../data/icons";
-import { newImage } from "../factory";
 import { getProcessed, prepareImage } from "../render/image";
 import { useI18n } from "../i18n";
 import { Field, Modal, NumberField, Segmented } from "./ui";
@@ -321,14 +319,12 @@ export function ExportModal({
     let unicode = false;
     let pendingImage = false;
     let outside = false;
-    let italic = false;
 
     for (const el of doc.elements) {
       if (el.type === "barcode") {
         if (validateBarcode(el.symbology, el.data, lang) || barcodeRender(el).error) badCode = true;
       }
       if (el.type === "text" && el.font !== "0" && /[^\x00-\x7F]/.test(el.text)) unicode = true;
-      if (el.type === "text" && el.italic) italic = true;
       if (el.type === "image" && !getProcessed(el)) pendingImage = true;
       const b = boundsOf(el);
       if (b.x < 0 || b.y < 0 || b.x + b.w > doc.widthDots + 1 || b.y + b.h > doc.heightDots + 1) outside = true;
@@ -336,7 +332,6 @@ export function ExportModal({
 
     if (badCode) out.push(t("export.warnBarcode"));
     if (unicode) out.push(t("export.warnUnicode"));
-    if (italic) out.push(t("export.warnItalic"));
     if (pendingImage) out.push(t("export.warnImage"));
     if (outside) out.push(t("export.warnSize"));
     return out;
@@ -786,80 +781,6 @@ export function CodeModal({
             e.target.value = "";
           }}
         />
-      </div>
-    </Modal>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* iconos                                                              */
-/* ------------------------------------------------------------------ */
-
-function IconPreview({ def }: { def: IconDef }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const dpr = 3;
-    const size = 42;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    def.draw(ctx, size);
-    ctx.restore();
-  }, [def]);
-  return <canvas ref={ref} style={{ width: 42, height: 42 }} />;
-}
-
-export function IconsModal({
-  editor,
-  onClose,
-  onToast,
-}: {
-  editor: Editor;
-  onClose: () => void;
-  onToast: (msg: string) => void;
-}) {
-  const { t } = useI18n();
-  const doc = editor.doc;
-
-  const insert = (def: IconDef) => {
-    const src = renderIcon(def, 512);
-    if (!src) return;
-    const dots = Math.max(40, Math.round(Math.min(doc.widthDots, doc.heightDots) * 0.2));
-    const x = Math.round((doc.widthDots - dots) / 2);
-    const y = Math.round((doc.heightDots - dots) / 2);
-    editor.addElement(newImage(x, y, src, dots, dots));
-    onToast(t("toast.icon"));
-    onClose();
-  };
-
-  return (
-    <Modal
-      title={t("icons.title")}
-      subtitle={t("icons.subtitle")}
-      onClose={onClose}
-      size="wide"
-      footer={
-        <>
-          <span className="spacer" />
-          <button className="btn" type="button" onClick={onClose}>
-            {t("common.close")}
-          </button>
-        </>
-      }
-    >
-      <div className="icon-grid">
-        {ICONS.map((def) => (
-          <button key={def.id} type="button" className="icon-card" onClick={() => insert(def)}>
-            <IconPreview def={def} />
-            <span>{t(`icon.${def.id}` as never)}</span>
-          </button>
-        ))}
       </div>
     </Modal>
   );
