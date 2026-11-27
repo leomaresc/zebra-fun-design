@@ -11,12 +11,16 @@ export interface Box {
 }
 
 export function textDrawTop(el: TextElement): number {
-  const layout = layoutText(el);
   if (el.origin !== "FT") return el.y;
+  return el.y - textBaselineOffset(el);
+}
+
+/** Distancia entre el tope del campo y su línea base (para origen ^FT). */
+export function textBaselineOffset(el: TextElement): number {
+  const layout = layoutText(el);
   const def = fontDef(el.font);
-  const baseline = el.h * def.baseline;
   const spacing = el.block ? el.block.spacing : 0;
-  return el.y - (layout.lines.length - 1) * (el.h + spacing) - baseline;
+  return (layout.lines.length - 1) * (el.h + spacing) + el.h * def.baseline;
 }
 
 function rotatedBox(x: number, y: number, w: number, h: number, rotation: string): Box {

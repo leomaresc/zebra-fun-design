@@ -119,6 +119,7 @@ src/
 - La vista previa **aproxima** fuentes y códigos: imprime una prueba antes de producción.
 - **Negrita** se imprime con doble pasada (el campo se emite dos veces) y **subrayado** con `^GB`; **cursiva** no existe en ZPL, así que el texto en cursiva se exporta como imagen 1 bit (`^GFA`) para que salga exactamente igual que en pantalla.
 - Las fuentes `A`–`H` son bitmap y sólo cubren ASCII; para acentos o Unicode usa la fuente `0` (la app te avisa).
+- El **importador de ZPL** entiende el subconjunto que genera la app (texto, figuras, códigos 1D/2D, `^GFA`) más lo habitual (`^FO`/`^FT`, `^FB`, `^FH`, `^BY`, `^LS`, `^LR`, `^GB` con parámetros en 0); lo no reconocido se ignora sin romper la importación.
 - Los códigos 2D se dibujan a su tamaño natural; la altura del elemento no los deforma.
 - No hay impresión directa ni integración con impresoras: el alcance es **diseñar y exportar ZPL**.
 

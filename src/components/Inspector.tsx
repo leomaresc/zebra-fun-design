@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_BARCODE, SYMBOLOGY_INFO, dotsToMm } from "../types";
 import { ZPL_FONTS } from "../zpl/fonts";
 import { barcodeBox, barcodeRender, validateBarcode } from "../zpl/barcode";
+import { textBaselineOffset } from "../render/render";
 import { getProcessed, prepareImage } from "../render/image";
 import { readImageFile } from "../render/upload";
 import { useI18n } from "../i18n";
@@ -242,7 +243,12 @@ function ElementEditor({ editor, el, doc }: { editor: Editor; el: LabelElement; 
                 { value: "FO", label: "^FO" },
                 { value: "FT", label: "^FT" },
               ]}
-              onChange={(origin) => update({ origin })}
+              onChange={(origin) => {
+                if (origin === el.origin) return;
+                // ^FT usa la línea base como y: se compensa para no mover el texto.
+                const delta = textBaselineOffset(el);
+                update({ origin, y: Math.round(origin === "FT" ? el.y + delta : el.y - delta) });
+              }}
             />
           </Field>
         ) : null}

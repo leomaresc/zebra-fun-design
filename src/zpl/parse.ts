@@ -1,4 +1,4 @@
-import type { Doc, LabelElement, Rotation, Symbology, TextBlock, TextElement } from "../types";
+import type { Doc, LabelElement, Rotation, Symbology, TextBlock } from "../types";
 import { dotsToMm } from "../types";
 import {
   newBarcode,
@@ -10,7 +10,7 @@ import {
   newLine,
   newText,
 } from "../factory";
-import { fontDef, layoutText } from "./fonts";
+import { boundsOf } from "../render/render";
 
 /**
  * Importador de ZPL → diseño.
@@ -101,6 +101,21 @@ const num = (s: string | undefined, fallback = 0): number => {
   return Number.isFinite(n) ? n : fallback;
 };
 
+/** Como `num`, pero un parámetro vacío conserva el valor por defecto. */
+const optNum = (s: string | undefined, fallback: number): number => {
+  const v = String(s ?? "").trim();
+  if (v === "") return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n) : fallback;
+};
+
+/** Parámetro Y/N opcional: vacío → se mantiene el valor por defecto. */
+const optYes = (s: string | undefined, fallback: boolean): boolean => {
+  const v = String(s ?? "").trim();
+  if (v === "") return fallback;
+  return v.toUpperCase() === "Y";
+};
+
 const nums = (s: string): number[] => s.split(",").map((p) => num(p, NaN));
 
 const rotationOf = (v: string | undefined, fallback: Rotation): Rotation => {
@@ -123,13 +138,6 @@ function decodeField(raw: string, hex: string | null): string {
     );
   }
   return s.replace(/\\&/g, "\n");
-}
-
-function textTopOf(el: TextElement): number {
-  const layout = layoutText(el);
-  const def = fontDef(el.font);
-  const spacing = el.block ? el.block.spacing : 0;
-  return el.y - (layout.lines.length - 1) * (el.h + spacing) - el.h * def.baseline;
 }
 
 /** Bits 1 bit → PNG (para reconstruir ^GFA como imagen editable). */
@@ -163,6 +171,7 @@ export function parseZPL(src: string): ParsedZPL {
     x: 0,
     y: 0,
     home: { x: 0, y: 0 },
+    shift: 0,
     origin: "FO" as "FO" | "FT",
     rotation: "N" as Rotation,
     font: "0",
@@ -170,14 +179,52 @@ export function parseZPL(src: string): ParsedZPL {
     w: 36,
     block: null as TextBlock | null,
     reverse: false,
+    labelReverse: false,
     hex: null as string | null,
     by: { module: 2, ratio: 3, height: 80 },
     barcode: null as null | { sym: Symbology; params: string[] },
     codabar: null as null | { start: string; stop: string },
+    unsupportedBarcode: false,
     skip: (name: string) => {
       if (!out.skipped.includes(name)) out.skipped.push(name);
     },
   };
+
+  /**
+   * Un ^GB dibujado con ^LR (o ^FR) activo crea un área negra: el texto que ya
+   * esté pintado dentro pasa a blanco y se repinta encima (comportamiento
+   * verificado en Labelary, donde "MULTIX" se lee en blanco sobre la barra).
+   */
+  const reverseTextsIn = (x: number, y: number, w: number, h: number) => {
+    const moved: LabelElement[] = [];
+    for (let i = out.elements.length - 1; i >= 0; i--) {
+      const el = out.elements[i];
+      if (el.type !== "text" || el.reverse) continue;
+      const b = boundsOf(el);
+      if (b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y) {
+        el.reverse = true;
+        moved.push(el);
+        out.elements.splice(i, 1);
+      }
+    }
+    for (const el of moved.reverse()) out.elements.push(el);
+  };
+
+  /** ¿Hay ya una figura (no texto) bajo esta zona? */
+  const graphicBeneath = (x: number, y: number, w: number, h: number): boolean =>
+    out.elements.some((el) => {
+      if (el.type === "text") return false;
+      const b = boundsOf(el);
+      return b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y;
+    });
+
+  /**
+   * Color de una figura dibujada con ^LR/^FR: si pisa otra figura se pinta en
+   * blanco (la anula, como en el par de cajas de la etiqueta de ejemplo) y si
+   * no hay nada debajo se dibuja normal (así se ve la barra negra superior).
+   */
+  const reversedPaint = (color: "B" | "W", x: number, y: number, w: number, h: number): "B" | "W" =>
+    st.labelReverse || st.reverse ? (graphicBeneath(x, y, w, h) ? "W" : color) : color;
 
   const handle = (name: string, raw: string) => {
     const args = name === "FD" || name === "FX" ? raw.replace(/[\r\n]+$/, "") : raw.trim();
@@ -186,6 +233,7 @@ export function parseZPL(src: string): ParsedZPL {
       case "XA":
       case "XZ":
       case "CI":
+      case "MM": // modo de impresión (tear-off, peel, cutter…): no cambia el diseño
         return;
       case "PW":
         out.widthDots = Math.max(1, Math.round(num(args, 0)));
@@ -210,7 +258,7 @@ export function parseZPL(src: string): ParsedZPL {
         out.darkness = Math.min(30, Math.max(-30, Math.round(num(args, 10))));
         return;
       case "PQ":
-        out.copies = Math.max(1, Math.round(num(args, 1)));
+        out.copies = Math.max(1, Math.round(num(args.split(",")[0], 1)));
         return;
       case "FW":
         st.rotation = rotationOf(args, st.rotation);
@@ -218,11 +266,20 @@ export function parseZPL(src: string): ParsedZPL {
       case "FO":
       case "FT": {
         const p = nums(args);
-        st.x = (p[0] || 0) + st.home.x;
+        // ^LS desplaza todos los campos hacia la izquierda.
+        st.x = (p[0] || 0) - st.shift + st.home.x;
         st.y = (p[1] || 0) + st.home.y;
         st.origin = name === "FT" ? "FT" : "FO";
         return;
       }
+      case "LS":
+        st.shift = Math.round(num(args, 0));
+        return;
+      case "LR":
+        // ^LR equivale a ^FR en todos los campos siguientes (sólo texto; las
+        // figuras ^GB conservan su color, igual que en Labelary).
+        st.labelReverse = args.trim().toUpperCase() === "Y";
+        return;
       case "FR":
         st.reverse = true;
         return;
@@ -246,6 +303,7 @@ export function parseZPL(src: string): ParsedZPL {
         st.block = null;
         st.barcode = null;
         st.codabar = null;
+        st.unsupportedBarcode = false;
         return;
       case "BY": {
         const p = nums(args);
@@ -258,52 +316,67 @@ export function parseZPL(src: string): ParsedZPL {
       }
       case "GB": {
         const p = nums(args);
-        const w = Math.max(1, Math.round(p[0] || 1));
-        const h = Math.max(1, Math.round(p[1] || 1));
         const t = Math.max(1, Math.round(p[2] || 1));
-        const color = colorOf(args.split(",")[3]);
+        // w/h con valor 0 o ausentes toman el grosor t (caja sólida), según el manual.
+        const w = Math.max(t, Math.round(p[0] || t));
+        const h = Math.max(t, Math.round(p[1] || t));
         const rounding = Math.min(8, Math.max(0, Math.round(num(args.split(",")[4], 0))));
+        // ^FT sitúa la figura en la esquina inferior izquierda.
+        const top = st.origin === "FT" ? st.y - h : st.y;
+        const color = reversedPaint(colorOf(args.split(",")[3]), st.x, top, w, h);
         // Una regla fina es una línea; el resto (rellenos incluidos) es caja.
         const thin = t <= 24 && ((t === h && w > t) || (t === w && h > t));
         if (thin) {
           const horizontal = t === h;
-          const el = newLine(st.x, st.y, horizontal ? w : h);
+          const el = newLine(st.x, top, horizontal ? w : h);
           el.thickness = horizontal ? h : w;
           el.color = color;
           el.orientation = horizontal ? "h" : "v";
           out.elements.push(el);
         } else {
-          const el = newBox(st.x, st.y, w, h);
+          const el = newBox(st.x, top, w, h);
           el.thickness = Math.min(t, Math.min(w, h));
           el.color = color;
           el.rounding = rounding;
           out.elements.push(el);
         }
+        if (st.labelReverse || st.reverse) reverseTextsIn(st.x, top, w, h);
         return;
       }
       case "GC": {
         const p = nums(args);
-        const el = newCircle(st.x, st.y, Math.max(3, Math.round(p[0] || 3)));
+        const d = Math.max(3, Math.round(p[0] || 3));
+        const top = st.origin === "FT" ? st.y - d : st.y;
+        const el = newCircle(st.x, top, d);
         el.thickness = Math.max(2, Math.round(p[1] || 2));
-        el.color = colorOf(args.split(",")[2]);
+        el.color = reversedPaint(colorOf(args.split(",")[2]), st.x, top, d, d);
         out.elements.push(el);
+        if (st.labelReverse || st.reverse) reverseTextsIn(st.x, top, d, d);
         return;
       }
       case "GE": {
         const p = nums(args);
-        const el = newEllipse(st.x, st.y, Math.max(3, Math.round(p[0] || 3)), Math.max(3, Math.round(p[1] || 3)));
+        const w = Math.max(3, Math.round(p[0] || 3));
+        const h = Math.max(3, Math.round(p[1] || 3));
+        const top = st.origin === "FT" ? st.y - h : st.y;
+        const el = newEllipse(st.x, top, w, h);
         el.thickness = Math.max(2, Math.round(p[2] || 2));
-        el.color = colorOf(args.split(",")[3]);
+        el.color = reversedPaint(colorOf(args.split(",")[3]), st.x, top, w, h);
         out.elements.push(el);
+        if (st.labelReverse || st.reverse) reverseTextsIn(st.x, top, w, h);
         return;
       }
       case "GD": {
         const p = nums(args);
-        const el = newDiagonal(st.x, st.y, Math.max(3, Math.round(p[0] || 3)), Math.max(3, Math.round(p[1] || 3)));
+        const w = Math.max(3, Math.round(p[0] || 3));
+        const h = Math.max(3, Math.round(p[1] || 3));
+        const top = st.origin === "FT" ? st.y - h : st.y;
+        const el = newDiagonal(st.x, top, w, h);
         el.thickness = Math.max(1, Math.round(p[2] || 1));
-        el.color = colorOf(args.split(",")[3]);
+        el.color = reversedPaint(colorOf(args.split(",")[3]), st.x, top, w, h);
         el.slash = (args.split(",")[4] ?? "R").trim().toUpperCase() !== "L";
         out.elements.push(el);
+        if (st.labelReverse || st.reverse) reverseTextsIn(st.x, top, w, h);
         return;
       }
       case "GFA": {
@@ -319,7 +392,8 @@ export function parseZPL(src: string): ParsedZPL {
         }
         const src = bitsToDataUrl(bits, bytesPerRow, width, height);
         if (!src) return;
-        const el = newImage(st.x, st.y, src, width, height);
+        const top = st.origin === "FT" ? st.y - height : st.y;
+        const el = newImage(st.x, top, src, width, height);
         // Blanco y negro puros: un umbral de 128 reproduce el bitmap exacto.
         el.threshold = 128;
         el.dither = false;
@@ -333,7 +407,6 @@ export function parseZPL(src: string): ParsedZPL {
           const { sym, params } = st.barcode;
           const el = newBarcode(st.x, st.y, sym);
           el.rotation = rotationOf(params[0], st.rotation);
-          el.origin = st.origin;
           el.moduleWidth = st.by.module;
           el.ratio = st.by.ratio || 3;
           el.height = st.by.height;
@@ -341,43 +414,43 @@ export function parseZPL(src: string): ParsedZPL {
           const byIndex = (i: number) => (params[i] !== undefined ? params[i] : "");
           switch (sym) {
             case "code128":
-              el.height = num(params[1], el.height);
-              el.showText = yes(params[2]);
-              el.textAbove = yes(params[3]);
-              el.checkDigit = yes(params[4]);
+              el.height = optNum(params[1], el.height);
+              el.showText = optYes(params[2], el.showText);
+              el.textAbove = optYes(params[3], el.textAbove);
+              el.checkDigit = optYes(params[4], el.checkDigit);
               break;
             case "code39":
-              el.checkDigit = yes(params[1]);
-              el.height = num(params[2], el.height);
-              el.showText = yes(params[3]);
-              el.textAbove = yes(params[4]);
+              el.checkDigit = optYes(params[1], el.checkDigit);
+              el.height = optNum(params[2], el.height);
+              el.showText = optYes(params[3], el.showText);
+              el.textAbove = optYes(params[4], el.textAbove);
               break;
             case "code93":
             case "upca":
             case "upce":
             case "itf":
-              el.height = num(params[1], el.height);
-              el.showText = yes(params[2]);
-              el.textAbove = yes(params[3]);
-              el.checkDigit = yes(params[4]);
+              el.height = optNum(params[1], el.height);
+              el.showText = optYes(params[2], el.showText);
+              el.textAbove = optYes(params[3], el.textAbove);
+              el.checkDigit = optYes(params[4], el.checkDigit);
               break;
             case "ean13":
             case "ean8":
-              el.height = num(params[1], el.height);
-              el.showText = yes(params[2]);
-              el.textAbove = yes(params[3]);
+              el.height = optNum(params[1], el.height);
+              el.showText = optYes(params[2], el.showText);
+              el.textAbove = optYes(params[3], el.textAbove);
               break;
             case "codabar":
-              el.height = num(params[2], el.height);
-              el.showText = yes(params[3]);
-              el.textAbove = yes(params[4]);
+              el.height = optNum(params[2], el.height);
+              el.showText = optYes(params[3], el.showText);
+              el.textAbove = optYes(params[4], el.textAbove);
               st.codabar = { start: byIndex(5) || "A", stop: byIndex(6) || "A" };
               break;
             case "msi":
-              el.checkDigit = (params[1] ?? "B").trim().toUpperCase() !== "A";
-              el.height = num(params[2], el.height);
-              el.showText = yes(params[3]);
-              el.textAbove = yes(params[4]);
+              el.checkDigit = (params[1] || "B").trim().toUpperCase() !== "A";
+              el.height = optNum(params[2], el.height);
+              el.showText = optYes(params[3], el.showText);
+              el.textAbove = optYes(params[4], el.textAbove);
               break;
             default:
               break;
@@ -391,7 +464,7 @@ export function parseZPL(src: string): ParsedZPL {
             } else {
               el.data = data;
             }
-            el.mask = Math.min(7, Math.max(0, Math.round(num(params[4], 7))));
+            el.mask = Math.min(7, Math.max(0, Math.round(optNum(params[4], el.mask))));
           } else if (sym === "datamatrix") {
             el.data = data;
           } else if (sym === "codabar" && st.codabar) {
@@ -401,19 +474,29 @@ export function parseZPL(src: string): ParsedZPL {
             el.data = data;
           }
 
+          // Con ^FT el origen del código es la base (borde inferior izquierdo).
+          if (st.origin === "FT" && el.rotation === "N") el.y = st.y - el.height;
+          el.origin = "FO";
+
           out.elements.push(el);
           st.barcode = null;
           st.codabar = null;
+          st.unsupportedBarcode = false;
+          return;
+        }
+        if (st.unsupportedBarcode) {
+          // Comando de código no soportado (^BO/Aztec…): se ignora su dato.
+          st.unsupportedBarcode = false;
           return;
         }
 
+        // El texto con ^FT guarda en y la línea base (así lo lee textDrawTop).
         const el = newText(st.x, st.y, data, st.font, st.h);
         el.w = st.w;
         el.rotation = st.rotation;
         el.origin = st.origin;
-        el.reverse = st.reverse;
+        el.reverse = st.reverse || st.labelReverse;
         el.block = st.block;
-        if (el.origin === "FT") el.y = Math.round(textTopOf(el));
         out.elements.push(el);
         return;
       }
@@ -444,6 +527,15 @@ export function parseZPL(src: string): ParsedZPL {
     const sym = BARCODE_CMDS[name];
     if (sym) {
       st.barcode = { sym, params: args.split(",") };
+      return;
+    }
+
+    // Códigos que ZFD no soporta (^BO Aztec, ^BD, ^BF…): se ignora su dato
+    // para que no acabe interpretándose como texto.
+    if (name.length >= 2 && name[0] === "B") {
+      st.barcode = null;
+      st.codabar = null;
+      st.unsupportedBarcode = true;
       return;
     }
 
