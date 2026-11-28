@@ -498,7 +498,7 @@ function TemplateThumb({ id, doc }: { id: TemplateId; doc: Doc }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const partial = id === "blank" ? { elements: [] } : buildTemplate(id, doc);
+    const partial = buildTemplate(id, doc);
     const thumb: Doc = { ...doc, ...partial, elements: partial.elements ?? [] };
     const zoom = Math.min(200 / thumb.widthDots, 160 / thumb.heightDots);
     const dpr = 3;

@@ -1454,9 +1454,10 @@ button {
 
 /* template grid */
 .template-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+  justify-content: center;
 }
 .template-card {
   border: 1px solid var(--line);
@@ -1467,6 +1468,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 0 1 300px;
   transition: border-color 120ms, box-shadow 120ms, transform 120ms;
 }
 .template-card:hover {
@@ -1863,7 +1865,7 @@ button {
   .toolrail { width: 50px; flex-basis: 50px; }
   .tool { width: 36px; height: 36px; }
   .lang-toggle { display: none; }
-  .template-grid { grid-template-columns: repeat(2, 1fr); }
+  .template-grid { gap: 10px; }
   .export-grid, .help-grid { grid-template-columns: 1fr; }
   .modal-backdrop { padding: 10px; }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { I18nContext, translate, type Lang, type TKey } from "./i18n";
 import { loadStoredDoc, normalizeDoc, useEditor } from "./store";
 import { emptyDoc } from "./factory";
+import { buildTemplate } from "./data/templates";
 import type { Doc, Tool } from "./types";
 import { TopBar } from "./components/TopBar";
 import { Toolrail } from "./components/Toolrail";
@@ -29,7 +30,9 @@ const TOOL_KEYS: Record<string, Tool> = {
 function firstDoc(): Doc {
   const stored = loadStoredDoc();
   if (stored) return stored;
-  return normalizeDoc(emptyDoc(203));
+  // Documento por defecto: la plantilla Multix (100 × 50 mm).
+  const base = normalizeDoc(emptyDoc(203));
+  return { ...base, ...buildTemplate("multix", base) };
 }
 
 interface Toast {

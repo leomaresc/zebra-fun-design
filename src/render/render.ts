@@ -350,6 +350,14 @@ function drawImage(ctx: CanvasRenderingContext2D, el: ImageElement, opts: DrawOp
   ctx.drawImage(img.canvas, el.x, el.y, el.width, el.height);
 }
 
+/** Recuadro rojo para lo que se sale del área imprimible. */
+export const OUT_OF_LABEL = "#c03a2c";
+
+/** ¿La caja del elemento no cabe entero dentro de la etiqueta? */
+export function isOutsideLabel(doc: Doc, b: Box): boolean {
+  return b.x < -1 || b.y < -1 || b.x + b.w > doc.widthDots + 1 || b.y + b.h > doc.heightDots + 1;
+}
+
 export function drawSelection(
   ctx: CanvasRenderingContext2D,
   doc: Doc,
@@ -366,7 +374,7 @@ export function drawSelection(
   ctx.save();
   ctx.lineWidth = 1.5 * s;
   for (const b of boxes) {
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = isOutsideLabel(doc, b) ? OUT_OF_LABEL : accent;
     ctx.setLineDash([]);
     ctx.strokeRect(b.x - 1 * s, b.y - 1 * s, b.w + 2 * s, b.h + 2 * s);
   }
@@ -374,7 +382,7 @@ export function drawSelection(
     const b = boxes[0];
     const hs = 7 * s;
     ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = isOutsideLabel(doc, b) ? OUT_OF_LABEL : accent;
     ctx.lineWidth = 1.5 * s;
     const pts: [number, number][] = [
       [b.x, b.y],

@@ -34,11 +34,11 @@
 
 | | |
 | --- | --- |
-| 🎨 **Lienzo completo** | Zoom (Ctrl + rueda), paneo (Espacio + arrastrar), regla en mm, cuadrícula, snap a 10 dots, manejadores para redimensionar, selección marquee, alineación y distribución. |
+| 🎨 **Lienzo completo** | Zoom (Ctrl + rueda), paneo (Espacio + arrastrar), regla en mm, cuadrícula, snap a 10 dots, manejadores para redimensionar, selección marquee, alineación y distribución. Lo que se sale del área imprimible **se sigue viendo y se recuadra en rojo**. |
 | 🔤 **Texto real de Zebra** | Fuentes `0` (escalable) y `A`–`H` (bitmap) con sus métricas exactas, bloques `^FB` con ancho/líneas/espaciado/alineación/sangría, texto invertido `^FR`, origen `^FO`/`^FT` y rotación `N/R/I/B`. |
 | 📊 **12 simbologías** | Code 128, Code 39, Code 93, EAN-13/8, UPC-A/E, ITF, Codabar, MSI, **QR Code** y **Data Matrix**, con vista previa real vía [bwip-js](https://github.com/bwip-js/bwip-js) y validación de datos. |
 | 🖼️ **Imágenes a 1 bit** | PNG/JPG/WEBP/GIF con umbral, dither Floyd–Steinberg e invertir; se emiten como `^GFA` en hexadecimal, tal como espera la impresora. |
-| 🧩 **5 plantillas** | En blanco, Envío, Producto, Precio e Inventario. Cambian el formato de la etiqueta y se pueden deshacer. |
+| 🧩 **Plantilla Multix** | La app arranca con la etiqueta Multix (100 × 50 mm): marca, cuadrícula de tallas y código de barras. Es la única plantilla y se puede deshacer. |
 | ↩️ **Edición cómoda** | Undo/redo agrupado por gesto, duplicar, copiar/pegar, capas con orden y bloqueo, flechas para mover 1 dot (Shift = 10). |
 | 📦 **Documentos** | 8 presets de formato (100×150, 4×6", 50×25 mm…), DPI 203/300/600 con reescalado del diseño, medio `gap/continuous/mark`, velocidad, oscuridad y copias. |
 | 🌐 **Bilingüe** | Interfaz completa en español e inglés; el idioma se recuerda. |

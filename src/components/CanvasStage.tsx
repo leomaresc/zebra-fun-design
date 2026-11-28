@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Editor } from "../store";
 import type { LabelElement, Tool } from "../types";
-import { boundsOf, drawLabel, drawSelection, handlesOf, hitTest, textDrawTop } from "../render/render";
+import { boundsOf, drawLabel, drawSelection, handlesOf, hitTest, isOutsideLabel, OUT_OF_LABEL, textDrawTop } from "../render/render";
 import { getProcessed, prepareImage } from "../render/image";
 import { readImageFile } from "../render/upload";
 import { barcodeBox, barcodeRender } from "../zpl/barcode";
@@ -172,13 +172,11 @@ export function CanvasStage({
     ctx.fillRect(pan.x, pan.y, labelW, labelH);
     ctx.restore();
 
-    // Label content (clipped to the stock).
+    // Label content. Lo que se sale del área imprimible también se dibuja:
+    // se recuadra en rojo en lugar de recortarlo.
     ctx.save();
     ctx.translate(pan.x, pan.y);
     ctx.scale(zoom, zoom);
-    ctx.beginPath();
-    ctx.rect(0, 0, doc.widthDots, doc.heightDots);
-    ctx.clip();
     const errorIds = new Set<string>();
     for (const el of doc.elements) {
       if (el.type === "barcode" && barcodeRender(el).error) errorIds.add(el.id);
@@ -189,6 +187,18 @@ export function CanvasStage({
       editingId: editing?.id ?? null,
       errorIds,
     });
+
+    const u = 1 / zoom;
+    ctx.lineWidth = 1.5 * u;
+    ctx.setLineDash([5 * u, 4 * u]);
+    ctx.strokeStyle = OUT_OF_LABEL;
+    for (const el of doc.elements) {
+      if (editor.selection.includes(el.id)) continue;
+      const b = boundsOf(el);
+      if (!isOutsideLabel(doc, b)) continue;
+      ctx.strokeRect(b.x - 2 * u, b.y - 2 * u, b.w + 4 * u, b.h + 4 * u);
+    }
+    ctx.setLineDash([]);
     ctx.restore();
 
     // Stock edge.
