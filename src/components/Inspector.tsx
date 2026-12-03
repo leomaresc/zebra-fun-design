@@ -269,6 +269,7 @@ function ElementEditor({ editor, el, doc }: { editor: Editor; el: LabelElement; 
             className="input"
             value={el.name ?? ""}
             placeholder={t(`tool.${el.type}` as never)}
+            aria-label={t("common.name")}
             onChange={(e) => update({ name: e.target.value }, false)}
             onFocus={() => editor.beginGesture()}
             onBlur={() => editor.endGesture()}
@@ -957,7 +958,8 @@ function Layers({ editor, onClear }: { editor: Editor; onClear: () => void }) {
           {items.map((el) => {
             const active = editor.selection.includes(el.id);
             return (
-              <div
+              <button
+                type="button"
                 key={el.id}
                 className={`layer ${active ? "active" : ""}`}
                 onClick={(e) => editor.selectOne(el.id, e.shiftKey)}
@@ -968,6 +970,7 @@ function Layers({ editor, onClear }: { editor: Editor; onClear: () => void }) {
                 </span>
                 <span className="layer-name">{labelFor(el, t(`tool.${el.type}` as never))}</span>
                 {el.locked ? <Icon name="lock" size={11} /> : null}
+                {/* unslop-anything-ignore clickable-div */}
                 <span className="layer-actions" onClick={(e) => e.stopPropagation()}>
                   <IconButton
                     icon={el.locked ? "lock" : "unlock"}
@@ -988,7 +991,7 @@ function Layers({ editor, onClear }: { editor: Editor; onClear: () => void }) {
                     small
                   />
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
