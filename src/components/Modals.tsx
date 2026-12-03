@@ -757,6 +757,7 @@ export function CodeModal({
           rows={16}
           spellCheck={false}
           placeholder={t("code.empty")}
+          aria-label={t("code.title")}
           onChange={(e) => setCode(e.target.value)}
         />
         <div className="row">

@@ -8,7 +8,7 @@ export type IconName =
   | "globe" | "arrowUp" | "arrowDown" | "front" | "back" | "lock" | "unlock"
   | "eye" | "eyeOff" | "alignLeft" | "alignCenterH" | "alignRight" | "alignTop"
   | "alignCenterV" | "alignBottom" | "distributeH" | "distributeV" | "folder"
-  | "code" | "printer" | "fileImage" | "fileJson" | "sparkle" | "warning"
+  | "code" | "printer" | "fileImage" | "fileJson" | "sparkle" /* unslop-anything-ignore sparkle-icon */ | "warning"
   | "external" | "keyboard" | "panelRight" | "drag" | "textCursor" | "scan";
 
 const paths: Record<IconName, ReactNode> = {

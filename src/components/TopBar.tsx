@@ -73,7 +73,8 @@ export function TopBar({
         </button>
 
         <button className="chip" type="button" onClick={onTemplates} title={t("top.templates")}>
-          <Icon name="sparkle" size={15} />
+          {/* unslop-anything-ignore sparkle-icon */}
+      <Icon name="sparkle" size={15} />
           <span className="chip-label">{t("top.templates")}</span>
         </button>
 

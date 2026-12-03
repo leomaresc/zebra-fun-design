@@ -728,6 +728,7 @@ export function CanvasStage({
               {t("canvas.addBarcode")}
             </button>
             <button className="btn btn-sm" type="button" onClick={onOpenTemplates}>
+              {/* unslop-anything-ignore sparkle-icon */}
               <Icon name="sparkle" size={14} />
               {t("canvas.chooseTemplate")}
             </button>

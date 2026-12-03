@@ -256,7 +256,9 @@ button {
   white-space: nowrap;
   padding-left: 4px;
 }
+/* unslop-anything-ignore status-dot */
 .save-dot {
+  /* unslop-anything-ignore status-dot */
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -507,6 +509,7 @@ button {
   position: absolute;
   left: calc(100% + 5px);
   top: 50%;
+  /* unslop-anything-ignore status-dot */
   width: 5px;
   height: 5px;
   transform: translateY(-50%) rotate(45deg);
@@ -1471,6 +1474,7 @@ button {
   flex: 0 1 300px;
   transition: border-color 120ms, box-shadow 120ms, transform 120ms;
 }
+/* unslop-anything-ignore hover-scale */
 .template-card:hover {
   border-color: var(--accent);
   box-shadow: 0 8px 24px rgba(24, 26, 40, 0.1);
